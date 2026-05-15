@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>态势感知</h1>
+
+<div class="screen-grid">
+    <!-- 大数字卡片 -->
+    <div class="big-card total">
+        <div class="label">累计拦截</div>
+        <div class="value" id="totalBlocks">--</div>
+        <div class="sub">自部署以来</div>
+    </div>
+    <div class="big-card today">
+        <div class="label">今日拦截</div>
+        <div class="value" id="todayBlocks">--</div>
+        <div class="sub" id="todayDate">--</div>
+    </div>
+    <div class="big-card rate">
+        <div class="label">WAF 状态</div>
+        <div class="value" id="wafStatusBig">--</div>
+        <div class="sub" id="wafModeBig">模式: --</div>
+    </div>
+    <div class="big-card ips">
+        <div class="label">攻击来源 IP</div>
+        <div class="value" id="uniqueIPs">--</div>
+        <div class="sub">独立来源</div>
+    </div>
+
+    <!-- 攻击趋势 -->
+    <div class="chart-card full">
+        <h3>攻击趋势（过去 24 小时）</h3>
+        <div class="chart-wrap"><canvas id="trendChart"></canvas></div>
+    </div>
+
+    <!-- 攻击类型分布 -->
+    <div class="chart-card half">
+        <h3>攻击类型分布</h3>
+        <div class="chart-wrap" style="height:260px"><canvas id="typeChart"></canvas></div>
+    </div>
+
+    <!-- TOP 攻击 IP -->
+    <div class="chart-card">
+        <h3>攻击来源 TOP 10</h3>
+        <div id="topIPs" style="max-height:260px;overflow-y:auto">加载中...</div>
+    </div>
+
+    <!-- 实时攻击流 -->
+    <div class="chart-card" style="grid-column:span 2">
+        <h3>实时攻击流</h3>
+        <div class="feed" id="attackFeed">加载中...</div>
+    </div>
+
+    <!-- 地域分布 -->
+    <div class="chart-card full">
+        <h3>攻击来源地域分布</h3>
+        <div id="geoGrid" style="display:flex;flex-wrap:wrap;gap:12px">加载中...</div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+.screen-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:1200px){.screen-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.screen-grid{grid-template-columns:1fr}}
+
+.big-card{
+    background:var(--surface,var(--card,#111827));border:1px solid var(--border,#1f2937);
+    border-radius:var(--radius-lg,12px);padding:20px 22px;position:relative;overflow:hidden;
+    transition:all var(--transition,.15s);
+}
+.big-card:hover{transform:translateY(-1px);border-color:var(--border-accent,#263548)}
+.big-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;opacity:.6}
+.big-card.total::before{background:linear-gradient(90deg,transparent,#38bdf8,transparent)}
+.big-card.today::before{background:linear-gradient(90deg,transparent,#f87171,transparent)}
+.big-card.rate::before{background:linear-gradient(90deg,transparent,#4ade80,transparent)}
+.big-card.ips::before{background:linear-gradient(90deg,transparent,#a78bfa,transparent)}
+.big-card .label{font-size:12px;color:var(--text-muted,#6b7d8e);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+.big-card .value{font-size:38px;font-weight:800;letter-spacing:-1px;line-height:1}
+.big-card.total .value{color:#38bdf8}
+.big-card.today .value{color:#f87171}
+.big-card.rate .value{color:#4ade80}
+.big-card.ips .value{color:#a78bfa}
+.big-card .sub{font-size:11px;color:var(--text-muted,#6b7d8e);margin-top:4px}
+
+.chart-card{
+    background:var(--surface,var(--card,#111827));border:1px solid var(--border,#1f2937);
+    border-radius:var(--radius-lg,12px);padding:18px 22px;transition:all var(--transition,.15s);
+}
+.chart-card:hover{border-color:var(--border-accent,#263548)}
+.chart-card.full{grid-column:1/-1}
+.chart-card.half{grid-column:span 2}
+.chart-card h3{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text-dim,#8899a6)}
+.chart-wrap{position:relative;width:100%}
+.chart-wrap canvas{width:100%!important}
+
+/* Feed */
+.feed{max-height:280px;overflow-y:auto}
+.feed::-webkit-scrollbar{width:4px}
+.feed::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.feed-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid rgba(51,65,85,.2);font-size:13px;transition:background .15s}
+.feed-item:hover{background:rgba(255,255,255,.02)}
+.feed-item .badge{padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;flex-shrink:0}
+.feed-item .time{font-size:11px;color:var(--text-muted);font-family:monospace;flex-shrink:0;width:48px}
+.feed-item .geo{font-size:11px;color:var(--text-dim);flex-shrink:0;width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed-item .ip{color:var(--text-dim);flex-shrink:0;width:105px;font-family:monospace;font-size:12px}
+.feed-item .uri{color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Top IPs */
+.ip-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(51,65,85,.12);font-size:13px}
+.ip-row .rank{width:22px;font-weight:700;text-align:center;flex-shrink:0}
+.ip-row:nth-child(1) .rank{color:#f87171}
+.ip-row:nth-child(2) .rank{color:#fbbf24}
+.ip-row:nth-child(3) .rank{color:#fbbf24}
+.ip-row:nth-child(n+4) .rank{color:var(--text-muted)}
+.ip-row .flag{width:18px;text-align:center;flex-shrink:0}
+.ip-row .geo{font-size:11px;color:var(--text);width:60px;flex-shrink:0}
+.ip-row .ip{font-family:monospace;flex:1}
+.ip-row .count{font-weight:600;color:#f87171;flex-shrink:0}
+.ip-row .bar{width:60px;height:4px;background:var(--border);border-radius:2px;overflow:hidden;flex-shrink:0}
+.ip-row .bar-fill{height:100%;border-radius:2px;background:#f87171}
+
+/* Geo Grid */
+.geo-item{
+    background:var(--surface,var(--card,#111827));border:1px solid var(--border,#1f2937);
+    border-radius:10px;padding:14px 18px;display:flex;align-items:center;gap:12px;
+    min-width:160px;transition:all var(--transition,.15s);
+}
+.geo-item:hover{border-color:var(--border-accent,#263548);transform:translateY(-1px)}
+.geo-item .flag{font-size:22px}
+.geo-item .cnt{font-size:22px;font-weight:700;color:#38bdf8}
+.geo-item .label{font-size:12px;color:var(--text-dim)}
+</style>
+
+<script>
+function flagEmoji(country){
+    if(!country||country==="未知")return"&#127760;";
+    const m={中国:"&#127464;&#127475;",美国:"&#127482;&#127480;",日本:"&#127471;&#127477;",韩国:"&#127472;&#127479;",俄罗斯:"&#127479;&#127482;",印度:"&#127470;&#127475;",德国:"&#127465;&#127466;",英国:"&#127468;&#127463;",法国:"&#127467;&#127479;",巴西:"&#127463;&#127479;",越南:"&#127483;&#127475;",新加坡:"&#127480;&#127468;",荷兰:"&#127475;&#127473;",加拿大:"&#127464;&#127462;",澳大利亚:"&#127462;&#127482;",香港:"&#127469;&#127472;",台湾:"&#127481;&#127484;"};
+    return m[country]||country.charAt(0);
+}
+
+function badgeClass(name){
+    if(name.includes("xss"))return"xss";
+    if(name.includes("cmd"))return"cmd";
+    if(name.includes("scanner")||name.includes("nikto")||name.includes("sqlmap")||name.includes("burp"))return"scanner";
+    return"sql";
+}
+
+let trendChart=null, typeChart=null;
+
+async function refresh(){
+    const [statusRes, logsRes] = await Promise.all([
+        fetch("/api/status"),
+        fetch("/api/logs?page=1&per_page=500")
+    ]);
+    const status = await statusRes.json();
+    const logsData = await logsRes.json();
+
+    // 大数字
+    document.getElementById("totalBlocks").textContent = logsData.total || 0;
+    document.getElementById("todayBlocks").textContent = status.today_blocks;
+    document.getElementById("todayDate").textContent = new Date().toLocaleDateString("zh-CN");
+    document.getElementById("wafStatusBig").textContent = status.enabled ? "运行中" : "已关闭";
+    document.getElementById("wafModeBig").textContent = "模式: " + (status.mode==="block"?"Block":"Log");
+    const ips = new Set(logsData.logs.map(l=>l.client_ip));
+    document.getElementById("uniqueIPs").textContent = ips.size;
+
+    // 取 IP 归属地
+    const uniqueIps = [...ips];
+    if(uniqueIps.length){
+        try{
+            const gr = await fetch("/api/geo/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ips:uniqueIps.slice(0,30)})});
+            window._geo = await gr.json();
+        }catch(e){window._geo={}}
+    }
+
+    // 实时攻击流
+    const feed=document.getElementById("attackFeed");
+    if(!logsData.logs.length){
+        feed.innerHTML='<div style="padding:24px;text-align:center;color:var(--text-muted)">暂无攻击记录</div>';
+    }else{
+        feed.innerHTML=logsData.logs.slice(0,50).map(l=>{
+            const g=(window._geo||{})[l.client_ip]||{};
+            const c=g.country||"";
+            return `<div class="feed-item">
+                <span class="time">${(l.created_at||"").slice(-8)}</span>
+                <span class="badge ${badgeClass(l.rule_name)}">${l.rule_name}</span>
+                <span class="geo">${c||"-"}</span>
+                <span class="ip">${l.client_ip}</span>
+                <span class="uri">${l.uri}</span>
+            </div>`;
+        }).join("");
+    }
+
+    // TOP IP
+    const ipCount={};
+    logsData.logs.forEach(l=>{ipCount[l.client_ip]=(ipCount[l.client_ip]||0)+1});
+    const sorted=Object.entries(ipCount).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    const max=sorted[0]?.[1]||1;
+    document.getElementById("topIPs").innerHTML=sorted.length?sorted.map(([ip,c],i)=>{
+        const g=(window._geo||{})[ip]||{};
+        const country=g.country||"";
+        return `<div class="ip-row">
+            <span class="rank">${i+1}</span>
+            <span class="flag">${flagEmoji(country)}</span>
+            <span class="geo">${country||"-"}</span>
+            <span class="ip">${ip}</span>
+            <span class="count">${c}</span>
+            <span class="bar"><span class="bar-fill" style="width:${(c/max*100).toFixed(0)}%"></span></span>
+        </div>`;
+    }).join(""):'<div style="padding:24px;text-align:center;color:var(--text-muted)">暂无数据</div>';
+
+    // 地域分布
+    const geoCount={};
+    for(const ip of uniqueIps){
+        const g=(window._geo||{})[ip]||{};
+        const c=g.country||"未知";
+        geoCount[c]=(geoCount[c]||0)+1;
+    }
+    const geoSorted=Object.entries(geoCount).sort((a,b)=>b[1]-a[1]).slice(0,16);
+    document.getElementById("geoGrid").innerHTML=geoSorted.length?geoSorted.map(([c,n])=>`
+        <div class="geo-item">
+            <span class="flag">${flagEmoji(c)}</span>
+            <div>
+                <div class="cnt">${n}</div>
+                <div class="label">${c}</div>
+            </div>
+        </div>
+    `).join(""):'<div style="padding:24px;text-align:center;color:var(--text-muted);width:100%">暂无数据</div>';
+
+    // 类型分布
+    const tc={};
+    logsData.logs.forEach(l=>{tc[l.rule_name]=(tc[l.rule_name]||0)+1});
+    const labels=Object.keys(tc), values=Object.values(tc);
+    const colors=['#f87171','#fbbf24','#38bdf8','#a78bfa','#4ade80','#fb923c','#e879f9','#2dd4bf'];
+    if(typeChart)typeChart.destroy();
+    typeChart=new Chart(document.getElementById("typeChart"),{
+        type:"doughnut",
+        data:{
+            labels:labels.length?labels:["无数据"],
+            datasets:[{data:values.length?values:[1],backgroundColor:labels.length?colors.slice(0,labels.length):['#1e293b'],borderWidth:0}]
+        },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{color:"#8899a6",padding:14,font:{size:11},usePointStyle:true}}}}
+    });
+
+    // 趋势图
+    const hc={};
+    logsData.logs.forEach(l=>{const h=(l.created_at||"").slice(0,13);if(h)hc[h]=(hc[h]||0)+1});
+    const hrs=Object.keys(hc).sort().slice(-24), hrVals=hrs.map(h=>hc[h]);
+    if(trendChart)trendChart.destroy();
+    trendChart=new Chart(document.getElementById("trendChart"),{
+        type:"line",
+        data:{
+            labels:hrs.length?hrs:Array(24).fill(""),
+            datasets:[{label:"拦截",data:hrVals.length?hrVals:Array(24).fill(0),borderColor:"#38bdf8",backgroundColor:"rgba(56,189,248,.06)",fill:true,tension:.4,pointRadius:2,borderWidth:2}]
+        },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},interaction:{intersect:false,mode:"index"},scales:{x:{ticks:{color:"#475569",font:{size:10},maxTicksLimit:12,callback:v=>v?v.slice(-5):""},grid:{color:"rgba(51,65,85,.2)"}},y:{ticks:{color:"#475569",font:{size:10}},grid:{color:"rgba(51,65,85,.2)"},beginAtZero:true}}}
+    });
+}
+refresh();
+setInterval(refresh,60000);
+</script>
+{% endblock %}

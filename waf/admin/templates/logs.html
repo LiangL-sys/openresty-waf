@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>攻击日志</h1>
+
+<div style="display:flex; gap:16px; margin-bottom:16px; flex-wrap:wrap;">
+    <div class="form-group" style="max-width:200px;">
+        <label>筛选 IP</label>
+        <input id="filterIp" placeholder="例: 192.168" oninput="loadLogs(1)">
+    </div>
+    <div class="form-group" style="max-width:200px;">
+        <label>筛选规则</label>
+        <input id="filterRule" placeholder="例: sql_or_digit" oninput="loadLogs(1)">
+    </div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>时间</th>
+            <th>规则</th>
+            <th>来源 IP</th>
+            <th>URI</th>
+            <th>User-Agent</th>
+            <th>命中片段</th>
+        </tr>
+    </thead>
+    <tbody id="logsBody">
+        <tr><td colspan="6" style="text-align:center;color:#6b7d8e;">加载中...</td></tr>
+    </tbody>
+</table>
+
+<div style="display:flex; justify-content:center; gap:12px; margin-top:20px;">
+    <button class="btn" id="btnPrev" onclick="loadLogs(page-1)">上一页</button>
+    <span style="padding:10px 16px;color:#6b7d8e;font-size:14px;" id="pageInfo"></span>
+    <button class="btn" id="btnNext" onclick="loadLogs(page+1)">下一页</button>
+</div>
+
+<script>
+let page = 1;
+
+async function loadLogs(p) {
+    page = p;
+    if (page < 1) page = 1;
+    const ip = document.getElementById("filterIp").value;
+    const rule = document.getElementById("filterRule").value;
+    const params = new URLSearchParams({ page, ip, rule });
+    const res = await fetch(`/api/logs?${params}`);
+    const data = await res.json();
+
+    const tbody = document.getElementById("logsBody");
+    if (data.logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#6b7d8e;">暂无记录</td></tr>';
+    } else {
+        tbody.innerHTML = data.logs.map(l => `
+            <tr>
+                <td style="color:#6b7d8e;font-size:13px;">${l.created_at}</td>
+                <td><span class="badge log">${l.rule_name}</span></td>
+                <td><code>${l.client_ip}</code></td>
+                <td style="font-size:13px;">${l.uri}</td>
+                <td style="font-size:12px;color:#6b7d8e;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(l.user_agent)}">${escapeHtml(l.user_agent)}</td>
+                <td><code style="color:#ef5350;font-size:12px;">${escapeHtml(l.matched)}</code></td>
+            </tr>
+        `).join("");
+    }
+
+    document.getElementById("pageInfo").textContent = `第 ${page} 页 / 共 ${Math.ceil(data.total / 20) || 1} 页`;
+    document.getElementById("btnPrev").disabled = page <= 1;
+    document.getElementById("btnNext").disabled = page * 20 >= data.total;
+}
+
+function escapeHtml(s) {
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+loadLogs(1);
+</script>
+{% endblock %}

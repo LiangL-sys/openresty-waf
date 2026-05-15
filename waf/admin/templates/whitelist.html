@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>白名单管理</h1>
+
+<div style="display:flex; gap:24px; margin-bottom:24px;">
+    <div class="form-group" style="flex:1; max-width:200px;">
+        <label>类型</label>
+        <select id="wlType">
+            <option value="ip">IP 地址</option>
+            <option value="uri">URI 前缀</option>
+        </select>
+    </div>
+    <div class="form-group" style="flex:1; max-width:300px;">
+        <label>值</label>
+        <input id="wlValue" placeholder="例: 192.168.1.0/24 或 /api/public/">
+    </div>
+    <div class="form-group" style="display:flex;align-items:flex-end;">
+        <button class="btn primary" onclick="addWhitelist()">添加</button>
+    </div>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>类型</th>
+            <th>值</th>
+            <th>添加时间</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody id="wlBody">
+        <tr><td colspan="4" style="text-align:center;color:#6b7d8e;">加载中...</td></tr>
+    </tbody>
+</table>
+
+<script>
+async function loadWhitelist() {
+    const res = await fetch("/api/whitelist");
+    const items = await res.json();
+    const tbody = document.getElementById("wlBody");
+    if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#6b7d8e;">暂无白名单</td></tr>';
+        return;
+    }
+    tbody.innerHTML = items.map(w => `
+        <tr>
+            <td><span class="badge ${w.type === 'ip' ? 'on' : ''}">${w.type}</span></td>
+            <td><code style="color:#4fc3f7;">${w.value}</code></td>
+            <td style="color:#6b7d8e;font-size:13px;">${w.created_at}</td>
+            <td>
+                <button class="btn" style="padding:5px 12px;font-size:12px;color:#ef5350;" onclick="deleteWhitelist(${w.id})">删除</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+async function addWhitelist() {
+    const type = document.getElementById("wlType").value;
+    const value = document.getElementById("wlValue").value.trim();
+    if (!value) return alert("值不能为空");
+    await fetch("/api/whitelist", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ type, value })
+    });
+    document.getElementById("wlValue").value = "";
+    loadWhitelist();
+}
+
+async function deleteWhitelist(id) {
+    if (!confirm("确定删除？")) return;
+    await fetch(`/api/whitelist/${id}`, { method: "DELETE" });
+    loadWhitelist();
+}
+
+loadWhitelist();
+</script>
+{% endblock %}

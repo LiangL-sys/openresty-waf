@@ -1,0 +1,18 @@
+# waf.lua 接入示例
+# 将 lua/ 目录放到 /usr/local/openresty/nginx/lua/
+# 然后 include 此配置
+
+http {
+    # CC 防护所需共享内存，10MB 可存储数万 IP
+    lua_shared_dict waf_dict 10m;
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        location / {
+            access_by_lua_file lua/waf.lua;
+            proxy_pass http://127.0.0.1:8080;
+        }
+    }
+}

@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>仪表盘</h1>
+
+<!-- 统计卡片 -->
+<div class="stat-grid">
+    <div class="stat-card" id="wafStatusCard">
+        <div class="icon-ring green" id="wafStatusIcon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/>
+            </svg>
+        </div>
+        <div class="info">
+            <div class="label">WAF 状态</div>
+            <div class="value" id="wafStatus">--</div>
+            <div class="status-sub" id="wafStatusSub"></div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="icon-ring blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+        </div>
+        <div class="info">
+            <div class="label">当前模式</div>
+            <div class="value blue" id="wafMode">--</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="icon-ring amber">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+        </div>
+        <div class="info">
+            <div class="label">规则总数</div>
+            <div class="value amber" id="rulesCount">--</div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="icon-ring red">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+        </div>
+        <div class="info">
+            <div class="label">今日拦截</div>
+            <div class="value red" id="todayBlocks">--</div>
+        </div>
+    </div>
+</div>
+
+<!-- WAF 开关 & 模式 -->
+<div class="btn-group">
+    <button class="btn on" onclick="toggleWAF(true)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        开启 WAF
+    </button>
+    <button class="btn off" onclick="toggleWAF(false)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        关闭 WAF
+    </button>
+    <button class="btn" onclick="setMode('block')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Block 模式
+    </button>
+    <button class="btn" onclick="setMode('log')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Log 模式
+    </button>
+</div>
+
+<!-- CC 防护控制 -->
+<div class="section-divider">CC 防护</div>
+<div class="cc-panel">
+    <div class="cc-status">
+        <div class="icon-ring blue" id="ccIcon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+            </svg>
+        </div>
+        <div class="info">
+            <div class="label">CC 防护状态</div>
+            <div class="value blue" id="ccStatus">--</div>
+            <div class="status-sub" id="ccStatusSub"></div>
+        </div>
+    </div>
+    <div class="cc-controls">
+        <div class="btn-group" style="margin-bottom:0">
+            <button class="btn on sm" onclick="toggleCC(true)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                开启
+            </button>
+            <button class="btn off sm" onclick="toggleCC(false)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                关闭
+            </button>
+        </div>
+        <div class="cc-params">
+            <div class="form-group">
+                <label>请求阈值</label>
+                <input id="ccThreshold" type="number" min="1" style="width:90px" onchange="saveCCSettings()">
+            </div>
+            <span class="cc-sep">/</span>
+            <div class="form-group">
+                <label>时间窗口</label>
+                <input id="ccWindow" type="number" min="1" style="width:90px" onchange="saveCCSettings()">
+            </div>
+            <span class="cc-unit">秒</span>
+        </div>
+    </div>
+    <div class="cc-hint">窗口内同一 IP 请求超过阈值 → 返回 <code>429</code> 并临时封禁</div>
+</div>
+
+<!-- 最近攻击日志 -->
+<div class="section-divider">最近拦截</div>
+<div class="table-wrap">
+<table>
+    <thead>
+        <tr><th>时间</th><th>规则</th><th>来源 IP</th><th>请求路径</th></tr>
+    </thead>
+    <tbody id="recentLogs"><tr><td colspan="4" style="text-align:center;color:var(--muted)">加载中...</td></tr></tbody>
+</table>
+</div>
+
+<script>
+async function loadStatus() {
+    const res = await fetch("/api/status");
+    const d = await res.json();
+    // WAF 状态 — 根据开关切颜色
+    const statusIcon = document.getElementById("wafStatusIcon");
+    const statusEl = document.getElementById("wafStatus");
+    const statusSub = document.getElementById("wafStatusSub");
+    if (d.enabled) {
+        statusEl.textContent = "运行中";
+        statusEl.className = "value green";
+        statusIcon.className = "icon-ring green pulse";
+        statusSub.innerHTML = '<span class="dot green"></span> 正常防护中';
+    } else {
+        statusEl.textContent = "已关闭";
+        statusEl.className = "value red";
+        statusIcon.className = "icon-ring red";
+        statusSub.innerHTML = '<span class="dot red"></span> 已停止防护';
+    }
+    document.getElementById("wafMode").textContent = d.mode === "block" ? "Block" : "Log";
+    document.getElementById("rulesCount").textContent = d.rules_count;
+    document.getElementById("todayBlocks").textContent = d.today_blocks;
+
+    // CC 面板状态
+    const ccIcon = document.getElementById("ccIcon");
+    const ccStatusEl = document.getElementById("ccStatus");
+    const ccSub = document.getElementById("ccStatusSub");
+    if (d.cc.enabled) {
+        ccStatusEl.textContent = "已开启";
+        ccStatusEl.className = "value blue";
+        ccIcon.className = "icon-ring blue pulse";
+        ccSub.innerHTML = '<span class="dot green"></span> ' + d.cc.threshold + ' 次 / ' + d.cc.window + ' 秒';
+    } else {
+        ccStatusEl.textContent = "已关闭";
+        ccStatusEl.className = "value";
+        ccStatusEl.style.color = "var(--text-muted)";
+        ccIcon.className = "icon-ring";
+        ccIcon.style.color = "var(--text-muted)";
+        ccIcon.style.background = "rgba(255,255,255,.02)";
+        ccSub.innerHTML = '<span class="dot red"></span> CC 防护未激活';
+    }
+    document.getElementById("ccThreshold").value = d.cc.threshold;
+    document.getElementById("ccWindow").value = d.cc.window;
+}
+
+async function loadRecentLogs() {
+    const res = await fetch("/api/logs?page=1");
+    const d = await res.json();
+    const tbody = document.getElementById("recentLogs");
+    if (!d.logs.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted)">暂无拦截记录</td></tr>';
+        return;
+    }
+    tbody.innerHTML = d.logs.slice(0, 8).map(l => `
+        <tr>
+            <td style="font-size:12px;color:var(--muted);white-space:nowrap">${l.created_at}</td>
+            <td><span class="badge red">${l.rule_name}</span></td>
+            <td><code>${l.client_ip}</code></td>
+            <td style="font-size:12px;color:var(--text-dim)">${l.uri}</td>
+        </tr>
+    `).join("");
+}
+
+async function toggleWAF(enabled) {
+    await fetch("/api/toggle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled})});
+    loadStatus();
+}
+async function setMode(mode) {
+    await fetch("/api/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode})});
+    loadStatus();
+}
+async function toggleCC(enabled) {
+    const ccIcon = document.getElementById("ccIcon");
+    const ccStatusEl = document.getElementById("ccStatus");
+    const ccSub = document.getElementById("ccStatusSub");
+    const threshold = parseInt(document.getElementById("ccThreshold").value) || 100;
+    const window = parseInt(document.getElementById("ccWindow").value) || 10;
+    if (enabled) {
+        ccStatusEl.textContent = "已开启";
+        ccStatusEl.className = "value blue";
+        ccIcon.className = "icon-ring blue pulse";
+        ccSub.innerHTML = '<span class="dot green"></span> ' + threshold + ' 次 / ' + window + ' 秒';
+    } else {
+        ccStatusEl.textContent = "已关闭";
+        ccStatusEl.className = "value";
+        ccStatusEl.style.color = "var(--text-muted)";
+        ccIcon.className = "icon-ring";
+        ccIcon.style.color = "var(--text-muted)";
+        ccIcon.style.background = "rgba(255,255,255,.02)";
+        ccSub.innerHTML = '<span class="dot red"></span> CC 防护未激活';
+    }
+    await fetch("/api/cc/toggle",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled})});
+}
+async function saveCCSettings() {
+    const threshold = parseInt(document.getElementById("ccThreshold").value) || 100;
+    const window = parseInt(document.getElementById("ccWindow").value) || 10;
+    await fetch("/api/cc/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:true,threshold,window})});
+}
+
+loadStatus();
+loadRecentLogs();
+</script>
+{% endblock %}

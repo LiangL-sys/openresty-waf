@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>规则管理</h1>
+
+<button class="btn primary" onclick="openModal()">+ 新增规则</button>
+
+<table style="margin-top: 16px;">
+    <thead>
+        <tr>
+            <th>名称</th>
+            <th>检测目标</th>
+            <th>正则特征</th>
+            <th>说明</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody id="rulesBody">
+        <tr><td colspan="5" style="text-align:center;color:#6b7d8e;">加载中...</td></tr>
+    </tbody>
+</table>
+
+<!-- 新增/编辑弹窗 -->
+<div class="modal-overlay" id="modal">
+    <div class="modal">
+        <h2 id="modalTitle">新增规则</h2>
+        <input type="hidden" id="ruleId">
+        <div class="form-group">
+            <label>规则名称</label>
+            <input id="ruleName" placeholder="例: sql_or_digit">
+        </div>
+        <div class="form-group">
+            <label>检测目标</label>
+            <select id="ruleTarget">
+                <option value="uri">uri</option>
+                <option value="args">args</option>
+                <option value="header">header</option>
+                <option value="cookie">cookie</option>
+                <option value="body">body</option>
+                <option value="ua">ua</option>
+                <option value="all">all</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>正则表达式</label>
+            <textarea id="rulePattern" rows="3" placeholder="例: \sor\s+\d+\s*=\s*\d+"></textarea>
+        </div>
+        <div class="form-group">
+            <label>说明</label>
+            <input id="ruleDesc" placeholder="例: SQL永真数字">
+        </div>
+        <div class="form-actions">
+            <button class="btn" onclick="closeModal()">取消</button>
+            <button class="btn primary" onclick="saveRule()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// 加载规则列表
+async function loadRules() {
+    const res = await fetch("/api/rules");
+    const rules = await res.json();
+    const tbody = document.getElementById("rulesBody");
+    if (rules.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#6b7d8e;">暂无规则</td></tr>';
+        return;
+    }
+    tbody.innerHTML = rules.map(r => `
+        <tr>
+            <td><strong>${r.name}</strong></td>
+            <td><span class="badge">${r.target}</span></td>
+            <td><code style="color:#4fc3f7;font-size:12px;">${escapeHtml(r.pattern)}</code></td>
+            <td>${r.desc}</td>
+            <td>
+                <button class="btn" style="padding:5px 12px;font-size:12px;" onclick="editRule(${r.id}, '${r.name}', '${r.target}', '${escapeHtml(r.pattern)}', '${r.desc}')">编辑</button>
+                <button class="btn" style="padding:5px 12px;font-size:12px;color:#ef5350;" onclick="deleteRule(${r.id})">删除</button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// 弹窗
+function openModal() {
+    document.getElementById("ruleId").value = "";
+    document.getElementById("modalTitle").textContent = "新增规则";
+    document.getElementById("ruleName").value = "";
+    document.getElementById("ruleTarget").value = "args";
+    document.getElementById("rulePattern").value = "";
+    document.getElementById("ruleDesc").value = "";
+    document.getElementById("modal").classList.add("show");
+}
+
+function closeModal() {
+    document.getElementById("modal").classList.remove("show");
+}
+
+function editRule(id, name, target, pattern, desc) {
+    document.getElementById("ruleId").value = id;
+    document.getElementById("modalTitle").textContent = "编辑规则";
+    document.getElementById("ruleName").value = name;
+    document.getElementById("ruleTarget").value = target;
+    document.getElementById("rulePattern").value = pattern;
+    document.getElementById("ruleDesc").value = desc;
+    document.getElementById("modal").classList.add("show");
+}
+
+// 保存
+async function saveRule() {
+    const id = document.getElementById("ruleId").value;
+    const body = {
+        name: document.getElementById("ruleName").value,
+        target: document.getElementById("ruleTarget").value,
+        pattern: document.getElementById("rulePattern").value,
+        desc: document.getElementById("ruleDesc").value,
+    };
+    if (!body.name || !body.pattern) return alert("名称和正则不能为空");
+
+    const method = id ? "PUT" : "POST";
+    const url = id ? `/api/rules/${id}` : "/api/rules";
+    await fetch(url, { method, headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    closeModal();
+    loadRules();
+}
+
+// 删除
+async function deleteRule(id) {
+    if (!confirm("确定删除这条规则？")) return;
+    await fetch(`/api/rules/${id}`, { method: "DELETE" });
+    loadRules();
+}
+
+loadRules();
+</script>
+{% endblock %}
